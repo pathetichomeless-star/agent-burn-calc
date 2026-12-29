@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgentBurnCalc — AI Agent Loop Cost Calculator & Local mcp.json Security Auditor</title>
+  <meta name="description" content="Free client-side AI agent token burn calculator and offline mcp.json security auditor. Model multi-turn context bloat, runaway retry loops, and scan MCP configs locally with zero uploads.">
+  <meta property="og:title" content="AgentBurnCalc — AI Agent Loop Cost Calculator & Local mcp.json Security Auditor">
+  <meta property="og:description" content="Model multi-turn AI agent context bloat, runaway loop spend, and audit mcp.json files 100% locally in your browser.">
+  <meta property="og:type" content="website">
+  <link rel="canonical" href="https://pathetichomeless-star.github.io/agent-burn-calc/">
+  <meta property="og:url" content="https://pathetichomeless-star.github.io/agent-burn-calc/">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "AgentBurnCalc",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "description": "100% client-side AI agent multi-turn token cost calculator and offline mcp.json security auditor."
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Why do multi-turn AI agents cost far more than single-turn API calls?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Every tool call turn resends the entire accumulated prompt history plus previous tool outputs. Over N turns, input tokens grow quadratically—roughly N*(N-1)/2 times the per-turn payload—unless aggressively truncated or cached."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does the mcp.json Security Auditor upload my config or API keys?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. AgentBurnCalc runs 100% locally in your browser using static JavaScript. Zero network requests are made when auditing or redacting your mcp.json."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which MCP client config formats are supported?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Both mcpServers (Claude Desktop, Cursor, Windsurf) and servers (VS Code mcp.json) formats are supported automatically."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How can I prevent runaway agent retry loops from burning my API budget?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Enforce hard per-task turn limits, require explicit human approvals for high-risk or external tool calls, track completion receipts before retrying non-idempotent actions, and strip secrets at the transport boundary."
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">AB</span>
+        <div>
+          <h1 class="brand-title">AgentBurnCalc</h1>
+          <p class="brand-sub">AI Agent Loop Cost Model &amp; Local <code>mcp.json</code> Auditor</p>
+        </div>
+      </div>
+      <div class="privacy-pill" title="All calculations and JSON scans execute locally in your browser">
+        <span class="dot" aria-hidden="true"></span>
+        <span>100% Client-Side &middot; 0 Network Uploads</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <nav class="tab-bar" role="tablist" aria-label="AgentBurnCalc tools">
+      <button type="button" class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-cost" id="tab-cost" data-tab="cost">
+        1. Agent Loop Cost Calculator
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-audit" id="tab-audit" data-tab="audit">
+        2. <code>mcp.json</code> Security Auditor
+      </button>
+    </nav>
+
+    <!-- TAB 1: COST CALCULATOR -->
+    <section id="panel-cost" class="tab-panel active" role="tabpanel" aria-labelledby="tab-cost">
+      <div class="workspace-grid">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Workload &amp; Model Rates</h2>
+              <p class="hint">Editable reference rates (USD per 1M tokens). Multi-turn history compounds on every turn.</p>
+            </div>
+            <button type="button" class="btn btn-ghost" id="btn-reset-cost">Reset Defaults</button>
+          </div>
+
+          <div class="form-group">
+            <label for="model-preset">Model Pricing Preset</label>
+            <select id="model-preset" class="select-input">
+              <option value="sonnet">Claude Sonnet-class ($3.00 in / $0.30 cached / $15.00 out)</option>
+              <option value="opus">Claude Opus-class ($15.00 in / $1.50 cached / $75.00 out)</option>
+              <option value="gpt4o">GPT-4o-class ($2.50 in / $1.25 cached / $10.00 out)</option>
+              <option value="mini">GPT-4o-mini / Flash-class ($0.15 in / $0.04 cached / $0.60 out)</option>
+              <option value="gemini25">Gemini 2.5 Pro-class ($1.25 in / $0.31 cached / $10.00 out)</option>
+              <option value="custom">Custom Rates</option>
+            </select>
+          </div>
+
+          <div class="rates-row">
+            <div class="form-group">
+              <label for="rate-input">Input ($/1M)</label>
+              <input type="number" id="rate-input" class="num-input" step="0.01" min="0" value="3.00">
+            </div>
+            <div class="form-group">
+              <label for="rate-cached">Cached In ($/1M)</label>
+              <input type="number" id="rate-cached" class="num-input" step="0.01" min="0" value="0.30">
+            </div>
+            <div class="form-group">
+              <label for="rate-output">Output ($/1M)</label>
+              <input type="number" id="rate-output" class="num-input" step="0.01" min="0" value="15.00">
+            </div>
+          </div>
+
+          <hr class="divider">
+
+          <div class="slider-list">
+            <div class="slider-field">
+              <div class="slider-head">
+                <label for="tasks-per-day">Tasks per day</label>
+                <input type="number" id="tasks-per-day-num" class="mini-num" min="1" max="100000" step="10" value="200">
+              </div>
+              <input type="range" id="tasks-per-day" min="10" max="5000" step="10" value="200">
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-head">
+                <label for="turns-per-task">Avg tool-call turns per task</label>
+                <input type="number" id="turns-per-task-num" class="mini-num" min="1" max="100" step="1" value="8">
+              </div>
+              <input type="range" id="turns-per-task" min="1" max="40" step="1" value="8">
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-head">
+                <label for="base-prompt">Base system + user prompt tokens</label>
+                <input type="number" id="base-prompt-num" class="mini-num" min="100" max="200000" step="100" value="2500">
+              </div>
+              <input type="range" id="base-prompt" min="500" max="20000" step="250" value="2500">
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-head">
+                <label for="tool-output">Avg tool output added per turn (tokens)</label>
+                <input type="number" id="tool-output-num" class="mini-num" min="0" max="50000" step="100" value="1200">
+              </div>
+              <input type="range" id="tool-output" min="0" max="8000" step="100" value="1200">
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-head">
+                <label for="model-output">Avg model output per turn (tokens)</label>
+                <input type="number" id="model-output-num" class="mini-num" min="50" max="16000" step="50" value="450">
+              </div>
+              <input type="range" id="model-output" min="50" max="4000" step="50" value="450">
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-head">
+                <label for="cache-hit">Prompt cache hit rate (%)</label>
+                <input type="number" id="cache-hit-num" class="mini-num" min="0" max="98" step="1" value="60">
+              </div>
+              <input type="range" id="cache-hit" min="0" max="95" step="5" value="60">
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-head">
+                <label for="retry-rate">Retry / tool failure overhead (%)</label>
+                <input type="number" id="retry-rate-num" class="mini-num" min="0" max="300" step="1" value="15">
+              </div>
+              <input type="range" id="retry-rate" min="0" max="100" step="5" value="15">
+            </div>
+          </div>
+
+          <hr class="divider">
+
+          <h3 class="sub-heading">Runaway Loop Incident Scenario</h3>
+          <div class="rates-row two-col">
+            <div class="form-group">
+              <label for="runaway-turns">Uncapped loop turns / worker</label>
+              <input type="number" id="runaway-turns" class="num-input" min="5" max="1000" step="5" value="120">
+            </div>
+            <div class="form-group">
+              <label for="stuck-workers">Concurrent stuck workers</label>
+              <input type="number" id="stuck-workers" class="num-input" min="1" max="100" step="1" value="3">
+            </div>
+          </div>
+        </div>
+
+        <div class="results-col">
+          <div class="kpi-grid">
+            <div class="card kpi-card">
+              <span class="kpi-label">Cost per Task</span>
+              <strong class="kpi-value mono" id="out-cost-task">$0.0000</strong>
+              <span class="kpi-meta mono" id="out-tokens-task">0 in / 0 out tokens</span>
+            </div>
+            <div class="card kpi-card kpi-primary">
+              <span class="kpi-label">Projected 30-Day Bill</span>
+              <strong class="kpi-value mono" id="out-monthly-bill">$0.00</strong>
+              <span class="kpi-meta mono" id="out-daily-bill">$0.00 / day</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">Context Bloat Multiplier</span>
+              <strong class="kpi-value mono" id="out-bloat-mult">1.00&times;</strong>
+              <span class="kpi-meta">vs. flat non-accumulating turns</span>
+            </div>
+            <div class="card kpi-card kpi-danger">
+              <span class="kpi-label">Single Runaway Loop Burn</span>
+              <strong class="kpi-value mono" id="out-runaway-burn">$0.00</strong>
+              <span class="kpi-meta" id="out-runaway-days">0 days of normal budget</span>
+            </div>
+          </div>
+
+          <div class="card breakdown-card">
+            <div class="card-head">
+              <h3>Monthly Spend Breakdown</h3>
+              <button type="button" class="btn btn-primary" id="btn-copy-estimate">Copy Estimate Summary</button>
+            </div>
+            <div class="stacked-bar" aria-label="Monthly cost composition">
+              <div class="bar-seg seg-uncached" id="bar-uncached" style="width: 34%"></div>
+              <div class="bar-seg seg-cached" id="bar-cached" style="width: 33%"></div>
+              <div class="bar-seg seg-output" id="bar-output" style="width: 33%"></div>
+            </div>
+            <div class="legend-grid">
+              <div class="legend-item">
+                <span class="swatch seg-uncached"></span>
+                <span>Uncached Input</span>
+                <strong class="mono" id="out-uncached-mo">$0.00</strong>
+              </div>
+              <div class="legend-item">
+                <span class="swatch seg-cached"></span>
+                <span>Cached Input</span>
+                <strong class="mono" id="out-cached-mo">$0.00</strong>
+              </div>
+              <div class="legend-item">
+                <span class="swatch seg-output"></span>
+                <span>Model Output</span>
+                <strong class="mono" id="out-output-mo">$0.00</strong>
+              </div>
+            </div>
+            <div class="note-box" id="out-runaway-detail">
+              Without hard turn limits or approval gates, a single uncapped retry storm can quickly exceed your normal daily budget.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MCP.JSON SECURITY AUDITOR -->
+    <section id="panel-audit" class="tab-panel" role="tabpanel" aria-labelledby="tab-audit" hidden>
+      <div class="workspace-grid audit-grid">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Paste <code>mcp.json</code> / <code>claude_desktop_config.json</code></h2>
+              <p class="hint">Supports <code>mcpServers</code> (Claude Desktop, Cursor, Windsurf) and <code>servers</code> (VS Code). Scanned offline in browser memory.</p>
+            </div>
+          </div>
+          <div class="toolbar-row">
+            <button type="button" class="btn btn-secondary" id="btn-load-risky">Load Risky Sample</button>
+            <button type="button" class="btn btn-ghost" id="btn-load-clean">Load Clean Sample</button>
+            <button type="button" class="btn btn-ghost" id="btn-clear-mcp">Clear</button>
+          </div>
+          <label for="mcp-input" class="sr-only">MCP JSON configuration</label>
+          <textarea id="mcp-input" class="code-textarea mono" rows="18" spellcheck="false" placeholder='Paste your mcp.json here, e.g. {"mcpServers": { ... }}'></textarea>
+        </div>
+
+        <div class="results-col">
+          <div class="card grade-card">
+            <div class="grade-header">
+              <div class="grade-badge grade-A" id="audit-grade">A</div>
+              <div class="grade-summary">
+                <div class="grade-title-row">
+                  <h3 id="audit-headline">Ready to scan</h3>
+                  <span class="score-pill mono" id="audit-score">100 / 100</span>
+                </div>
+                <p class="hint" id="audit-sub">Paste a config or load a sample to inspect secrets, shell exposure, root mounts, plaintext HTTP, and unpinned npx packages.</p>
+                <div class="severity-chips">
+                  <span class="chip chip-crit">Critical: <strong class="mono" id="cnt-crit">0</strong></span>
+                  <span class="chip chip-high">High: <strong class="mono" id="cnt-high">0</strong></span>
+                  <span class="chip chip-med">Medium: <strong class="mono" id="cnt-med">0</strong></span>
+                  <span class="chip chip-low">Low: <strong class="mono" id="cnt-low">0</strong></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Findings</h3>
+              <span class="hint mono" id="audit-server-count">0 servers scanned</span>
+            </div>
+            <div id="findings-list" class="findings-list">
+              <p class="empty-state">No findings yet. Load a sample or paste your config.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>Auto-Redacted Safe Copy</h3>
+                <p class="hint">Hardcoded secrets replaced with <code>${ENV_VAR}</code> placeholders.</p>
+              </div>
+              <button type="button" class="btn btn-primary" id="btn-copy-redacted">Copy Redacted JSON</button>
+            </div>
+            <pre class="code-preview mono" id="redacted-output">{}</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEO TECHNICAL GUIDE & FAQ -->
+    <article class="card guide-section">
+      <h2>Why Multi-Turn Agent Budgets Blow Up — And How to Audit MCP Configs Locally</h2>
+      <div class="guide-cols">
+        <div>
+          <h3>1. The Quadratic Context Bloat Trap</h3>
+          <p>
+            Most teams estimate LLM API bills by multiplying average prompt size by the number of tool calls. In production agent loops, that formula dramatically understates real spend. Every time an agent executes a tool—fetching a web page, querying SQL, or reading a stack trace—the model appends the tool output to the conversation history and sends the entire cumulative thread back on the next turn.
+          </p>
+          <p>
+            For a workflow with base prompt <code>B</code>, per-turn added payload <code>D</code> (tool output plus model reasoning), and <code>N</code> turns, total input tokens scale as <code>N&middot;B + N(N&minus;1)/2 &middot; D</code>. Jumping from 4 turns to 16 turns does not quadruple your input bill—it multiplies accumulated context volume by roughly 10&times; to 16&times;. When a downstream API times out and an uncapped retry loop runs 120 turns across three stuck workers, a single bug can consume weeks of budget in minutes.
+          </p>
+          <h3>2. Prompt Caching Helps, But Does Not Cap Runaway Loops</h3>
+          <p>
+            Prompt caching cuts repeated prefix costs by 50% to 90% when system instructions and earlier turns stay stable. However, if tool schemas mutate dynamically, timestamps are injected at the top of the system prompt, or an agent enters a failing retry loop appending fresh error traces on each step, uncached input and output tokens continue compounding. Setting hard turn caps, circuit breakers, and explicit human approval gates before non-idempotent calls is far more reliable than hoping retries self-correct.
+          </p>
+        </div>
+        <div>
+          <h3>3. Six Common <code>mcp.json</code> Security Misconfigurations</h3>
+          <p>
+            Model Context Protocol (MCP) makes connecting Claude Desktop, Cursor, Windsurf, and VS Code to local tools effortless, which also means risky defaults copy-paste quickly across engineering teams:
+          </p>
+          <ul class="guide-list">
+            <li><strong>Hardcoded API tokens in <code>env</code> or <code>args</code>:</strong> Raw secrets in config files frequently leak into git commits, dotfiles, screen shares, or LLM tool traces.</li>
+            <li><strong>Direct shell exposure:</strong> Wiring <code>bash</code>, <code>sh</code>, <code>powershell</code>, or <code>--no-sandbox</code> flags gives prompt-injected tool outputs an unrestricted execution path.</li>
+            <li><strong>Broad filesystem roots:</strong> Mounting <code>/</code>, <code>~</code>, or <code>/Users</code> lets a misbehaving server read SSH keys, browser cookies, and <code>.env</code> files.</li>
+            <li><strong>Plaintext <code>http://</code> remote servers:</strong> Sending Bearer tokens or tool payloads over unencrypted non-localhost HTTP exposes credentials in transit.</li>
+            <li><strong>Unpinned <code>npx -y</code> packages:</strong> Running floating latest versions pulls upstream changes silently on every launch, creating a supply-chain risk.</li>
+            <li><strong>Empty environment values:</strong> Blank strings in <code>env</code> mask missing credentials and trigger silent runtime fallback failures.</li>
+          </ul>
+          <h3>4. Why Offline Scanning Matters</h3>
+          <p>
+            Never paste production <code>mcp.json</code> files containing live tokens into a server-backed web validator. AgentBurnCalc runs exclusively in browser memory with zero backend APIs and zero telemetry uploads, letting you flag risks and export a clean <code>${ENV_VAR}</code> template before sharing configs with teammates.
+          </p>
+        </div>
+      </div>
+
+      <hr class="divider">
+
+      <h3>Frequently Asked Questions</h3>
+      <div class="faq-grid">
+        <div class="faq-item">
+          <h4>Are the model prices hardcoded?</h4>
+          <p>Presets provide sensible 2026 USD-per-1M-token starting points, and every Input, Cached Input, and Output rate box is directly editable so you can match your exact provider tier or batch discount.</p>
+        </div>
+        <div class="faq-item">
+          <h4>Does AgentBurnCalc store or transmit my <code>mcp.json</code>?</h4>
+          <p>No. You can even disconnect from the internet after loading the page and both the cost calculator and the <code>mcp.json</code> auditor will continue running identically.</p>
+        </div>
+        <div class="faq-item">
+          <h4>What does Context Bloat Multiplier measure?</h4>
+          <p>It compares your true multi-turn cumulative input tokens against a flat workload where history never accumulates (<code>N &times; basePrompt</code>), highlighting how much of your bill comes solely from resending prior tool outputs.</p>
+        </div>
+        <div class="faq-item">
+          <h4>Why flag <code>npx -y</code> without a version pin?</h4>
+          <p>Using <code>npx -y @scope/pkg</code> auto-installs whatever version is currently tagged <code>latest</code>. Pinning an explicit version (e.g., <code>@scope/pkg@1.2.3</code>) prevents unreviewed upstream code from executing with your local environment variables.</p>
+        </div>
+      </div>
+    </article>
+
+    <!-- RESTRAINED ENGINEERING FOOTER CALLOUT -->
+    <aside class="gaf-callout" aria-label="Related runtime governance toolkit">
+      <div class="gaf-callout-text">
+        <strong>Building production Python agents?</strong>
+        <span>Need runtime-enforced tool approval pauses, transport-level MCP secret redaction, and tamper-evident SQLite audit chains with zero third-party dependencies?</span>
+      </div>
+      <a class="btn btn-secondary" href="https://pathetichomeless-star.github.io/gaf-site/" target="_blank" rel="noopener">
+        View GAF Runtime Spec &rarr;
+      </a>
+    </aside>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>AgentBurnCalc &middot; Free static engineering utility &middot; Runs 100% locally in your browser.</span>
+      <span>Reference pricing rates only; verify current provider billing tiers before budgeting.</span>
+    </div>
+  </footer>
+
+  <script src="./engine.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
